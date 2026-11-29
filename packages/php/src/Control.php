@@ -9,7 +9,6 @@ use Carbon\CarbonImmutable;
 use Closure;
 use DateTimeImmutable;
 use Illuminate\Contracts\Auth\StatefulGuard;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -177,15 +176,13 @@ final readonly class Control
                     }
 
                     $created = $factory->create($attributes);
-                    $models = $created instanceof Model ? $created->newCollection([$created]) : $created;
-                    if ($models instanceof Collection && $models->isNotEmpty()) {
-                        $stored = $models->fresh()->getDictionary();
-                        foreach ($models as $createdModel) {
-                            $persisted = $stored[$createdModel->getKey()] ?? null;
-                            if ($persisted !== null) {
-                                $createdModel->setRawAttributes($createdModel->getAttributes() + $persisted->getAttributes());
-                            }
+                    foreach ($created instanceof Model ? [$created] : $created as $createdModel) {
+                        $keyName = $createdModel->getKeyName();
+                        if ($keyName === null || ($key = $createdModel->getKey()) === null) {
+                            continue;
                         }
+                        $stored = $createdModel->newModelQuery()->toBase()->where($keyName, $key)->first();
+                        $createdModel->setRawAttributes($createdModel->getAttributes() + (array) $stored);
                     }
 
                     return $created;

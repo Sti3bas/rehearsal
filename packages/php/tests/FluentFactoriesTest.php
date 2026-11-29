@@ -48,6 +48,7 @@ it('auto-discovers fluent factory states with typed parameters and hydrates argu
         $table->foreignId('buyer_id')->nullable();
     });
 
+    RichItemModel::retrieved(fn () => throw new LogicException('Default backfill must not hydrate models'));
     $states = app(Factories::class)->states(['model' => RichItemModel::class, 'factory' => RichItemFactory::class]);
     expect(array_keys($states))->toBe(['ofStatus', 'soldTo', 'withNote'])
         ->and($states)->not->toHaveKey('unsupportedHelper')
