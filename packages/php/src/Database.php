@@ -68,7 +68,7 @@ final class Database implements Integration
                 throw new RuntimeException('Could not copy the SQLite baseline.');
             }
             foreach ([$slot.'-wal', $slot.'-shm'] as $sidecar) {
-                if (is_file($sidecar) && ! unlink($sidecar)) {
+                if (! @unlink($sidecar) && is_file($sidecar)) {
                     throw new RuntimeException('Could not clear a SQLite sidecar.');
                 }
             }
