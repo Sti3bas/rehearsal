@@ -31,6 +31,7 @@ Only opt out of a safe default or built-in integration when the replacement uses
 | Key | Default | How to use it |
 | --- | --- | --- |
 | `database.driver` | `REHEARSAL_DB_DRIVER`, then `DB_CONNECTION`, then `sqlite` | `sqlite`, `mysql`, or `pgsql`. Use the same engine as production when the behavior under test depends on its SQL semantics. |
+| `database.sqlite_busy_timeout` | `REHEARSAL_SQLITE_BUSY_TIMEOUT` or `5000` | Milliseconds to wait for a SQLite lock. Use a non-negative 32-bit integer; `0` disables waiting. |
 | `database.sqlite_transaction_mode` | `REHEARSAL_SQLITE_TRANSACTION_MODE` or `DEFERRED` | `DEFERRED`, `IMMEDIATE`, or `EXCLUSIVE`. Set a non-default mode with PHP 8.4+; `IMMEDIATE` can help with competing read-then-write transactions within one attempt. |
 | `database.disposable_server` | `REHEARSAL_DB_DISPOSABLE` or `false` | Must be true for a disposable loopback MySQL or PostgreSQL server. |
 | `database.aliases` | `[]` | Additional Laravel connection names to point to the isolated database, e.g. `['reporting']`. This is not a way to create multiple isolated databases. |

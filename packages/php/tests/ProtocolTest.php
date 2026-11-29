@@ -48,6 +48,31 @@ it('honors the SQLite transaction mode when attempts share a database across req
     }
 })->with([[null], ['IMMEDIATE']]);
 
+it('applies the SQLite busy timeout to the attempt connection', function (int|string|null $configured, int $expected) {
+    $run = new Run(bin2hex(random_bytes(12)));
+    $run->ensureDirectory();
+    $attempt = new Attempt($run, 1, 'test');
+    touch($attempt->path('database.sqlite'));
+    config(['rehearsal.database' => ['driver' => 'sqlite'] + ($configured === null ? [] : ['sqlite_busy_timeout' => $configured])]);
+
+    try {
+        (new Database)->bind($attempt);
+        expect(DB::scalar('PRAGMA busy_timeout'))->toBe($expected);
+    } finally {
+        DB::purge();
+        (new Filesystem)->deleteDirectory($run->path());
+    }
+})->with([[null, 5000], [30000, 30000], ['0', 0]]);
+
+it('rejects an invalid SQLite busy timeout', function () {
+    config(['rehearsal.database' => ['driver' => 'sqlite', 'sqlite_busy_timeout' => -1]]);
+    $database = new Database;
+    $attempt = new Attempt(new Run(bin2hex(random_bytes(12))), 1, 'test');
+
+    expect(fn () => $database->bind($attempt))
+        ->toThrow(RuntimeException::class, 'Invalid Rehearsal SQLite busy timeout');
+});
+
 it('binds verified loopback callbacks only to a current attempt', function () {
     $run = new Run(bin2hex(random_bytes(12)));
     $capability = bin2hex(random_bytes(32));

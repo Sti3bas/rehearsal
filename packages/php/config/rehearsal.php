@@ -20,6 +20,7 @@ return [
     ],
     'database' => [
         'driver' => env('REHEARSAL_DB_DRIVER', env('DB_CONNECTION', 'sqlite')),
+        'sqlite_busy_timeout' => env('REHEARSAL_SQLITE_BUSY_TIMEOUT', 5000),
         'sqlite_transaction_mode' => env('REHEARSAL_SQLITE_TRANSACTION_MODE', 'DEFERRED'),
         'disposable_server' => env('REHEARSAL_DB_DISPOSABLE', false),
         'aliases' => [],
