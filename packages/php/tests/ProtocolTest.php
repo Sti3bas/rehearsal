@@ -50,6 +50,25 @@ it('honors the SQLite transaction mode when attempts share a database across req
     }
 })->with([[null], ['IMMEDIATE']]);
 
+it('resets SQLite when only some sidecars still exist', function () {
+    $run = new Run(bin2hex(random_bytes(12)));
+    $run->ensureDirectory();
+    $attempt = new Attempt($run, 1, 'test');
+    $path = $attempt->path('database.sqlite');
+    config(['rehearsal.database.driver' => 'sqlite']);
+    touch($run->path('template.sqlite'));
+    touch($path.'-wal');
+
+    try {
+        (new Database)->reset($attempt);
+        expect($path)->toBeFile()
+            ->and($path.'-wal')->not->toBeFile()
+            ->and($path.'-shm')->not->toBeFile();
+    } finally {
+        (new Filesystem)->deleteDirectory($run->path());
+    }
+});
+
 it('applies the SQLite busy timeout to the attempt connection', function (int|string|null $configured, int $expected, ?string $environment = null) {
     $run = new Run(bin2hex(random_bytes(12)));
     $run->ensureDirectory();
