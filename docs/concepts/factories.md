@@ -14,7 +14,7 @@ const namedUsers = await laravel.factory("User").createMany([
 
 Chain named states before creation, set attributes with `.state(attrs)`, and pass a previously returned model to `.for(model, relation?)` for a belongs-to relation. `.create(overrides?)` applies final attributes on top of the builder. Direct calls also accept `{ states, count }`; use a state name or `{ name, args }` for an argument-taking state.
 
-When you omit the relation name, Rehearsal looks for a single `BelongsTo` relation whose related model matches the parent. Declare a `BelongsTo` return type or return `$this->belongsTo(...)` directly for discovery. If several relations match (for example, `author` and `editor` both point to `User`), Rehearsal lists them in an error; pass the intended name explicitly. With no discovered match, Laravel falls back to its camel-cased parent model name. Name polymorphic relations explicitly, for example `.for(user, "owner")`.
+If you omit the relation name, Laravel uses the camel-cased parent model name. Pass the relation name explicitly when it differs from that convention, for example `.for(user, "owner")`.
 
 ## Factory discovery
 

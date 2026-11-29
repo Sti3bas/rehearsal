@@ -21,11 +21,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
-use PhpToken;
 use ReflectionClass;
 use ReflectionEnum;
-use ReflectionMethod;
-use ReflectionNamedType;
 use ReflectionProperty;
 use Throwable;
 
@@ -155,7 +152,7 @@ final readonly class Control
                         } elseif (isset($call['for']) && is_array($call['for'])) {
                             $relation = isset($call['relation']) && is_string($call['relation']) ? $call['relation'] : null;
                             $related = $this->resolveForTarget($call['for'], $model, $relation, $factories, $results);
-                            $factory = $factory->for($related, $relation ?? $this->inferForRelation($model, $related));
+                            $factory = $factory->for($related, $relation);
                         } else {
                             abort(422, 'Invalid factory call.');
                         }
@@ -302,54 +299,6 @@ final readonly class Control
         }
 
         abort(422, 'Invalid factory state argument.');
-    }
-
-    private function inferForRelation(string $model, Model $parent): ?string
-    {
-        $child = new $model;
-        $matches = [];
-        foreach ((new ReflectionClass($child))->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
-            if ($method->isStatic() || $method->getNumberOfParameters() !== 0
-                || $method->getDeclaringClass()->getName() === Model::class || ! $this->declaresBelongsTo($method)) {
-                continue;
-            }
-            $relation = $method->invoke($child);
-            if ($relation instanceof BelongsTo && ! $relation instanceof MorphTo && is_a($parent, $relation->getRelated()::class)) {
-                $matches[] = $method->getName();
-            }
-        }
-
-        sort($matches);
-        abort_if(count($matches) > 1, 422, 'Ambiguous factory for() relation on '.class_basename($model)
-            .': '.implode(', ', $matches).'. Pass the relation name explicitly.');
-
-        return $matches[0] ?? null;
-    }
-
-    private function declaresBelongsTo(ReflectionMethod $method): bool
-    {
-        $type = $method->getReturnType();
-        if ($type instanceof ReflectionNamedType && is_a($type->getName(), BelongsTo::class, true)) {
-            return ! is_a($type->getName(), MorphTo::class, true);
-        }
-
-        $file = $method->getFileName();
-        $lines = $file === false ? false : file($file);
-        if ($lines === false) {
-            return false;
-        }
-
-        $start = $method->getStartLine();
-        $source = implode('', array_slice($lines, $start - 1, $method->getEndLine() - $start + 1));
-        $tokens = array_values(array_filter(PhpToken::tokenize('<?php '.$source), static fn (PhpToken $token) => ! $token->isIgnorable()));
-        foreach ($tokens as $index => $token) {
-            if ($token->is('{')) {
-                return array_map(static fn (PhpToken $token) => $token->text, array_slice($tokens, $index + 1, 5))
-                    === ['return', '$this', '->', 'belongsTo', '('];
-            }
-        }
-
-        return false;
     }
 
     private function resolveForTarget(array $for, string $model, ?string $relation, array $factories, array $results): Model
