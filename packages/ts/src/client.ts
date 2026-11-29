@@ -299,7 +299,14 @@ export class Laravel {
       data,
       maxRedirects: 0,
     });
-    if (!response.ok()) throw new Error("Rehearsal " + endpoint + " failed (HTTP " + response.status() + ").");
+    if (!response.ok()) {
+      let detail = "";
+      if (endpoint === "call" && "name" in data && data.name === "factory" && response.status() === 422) {
+        const error: { message?: unknown } | null = await response.json().catch(() => null);
+        if (typeof error?.message === "string") detail = " " + error.message;
+      }
+      throw new Error("Rehearsal " + endpoint + " failed (HTTP " + response.status() + ")." + detail);
+    }
     return (await response.json()).data as T;
   }
 }

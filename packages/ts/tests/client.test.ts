@@ -9,6 +9,13 @@ import { loopback } from "../src/transport.js";
 import { typesenseInstantSearch } from "../src/typesense.js";
 
 describe("client", () => {
+  it("surfaces an ambiguous factory relation in the client error", async () => {
+    const message = "Ambiguous factory for() relation on Listing: buyer, seller. Pass the relation name explicitly.";
+    const post = vi.fn().mockResolvedValue({ ok: () => false, status: () => 422, json: async () => ({ message }) });
+    const client = new Laravel("http://127.0.0.1:8100", { post } as unknown as APIRequestContext, "cap", "attempt");
+    await expect(client.factory("Listing").for({ id: 1 }).create()).rejects.toThrow(message);
+  });
+
   it("lets a Laravel callback claimed before clearFakes pass through", async () => {
     const post = vi.fn().mockResolvedValue({ ok: () => true, json: async () => ({ data: null }) });
     const client = new Laravel("http://127.0.0.1:8100", { post } as unknown as APIRequestContext, "cap", "attempt");
