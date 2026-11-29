@@ -7,6 +7,23 @@ declare global {
   var rehearsalEvents: unknown[];
 }
 
+test("authorizes boot-registered private channels with the attempt's Reverb key", async ({ laravel, page }) => {
+  const user = await laravel.factory("User").create();
+  await laravel.login({ id: Number(user.id) });
+
+  const authorize = (channel: string) => page.request.post("/broadcasting/auth", {
+    data: { socket_id: "1.2", channel_name: channel },
+    headers: { Accept: "application/json" },
+  });
+  const response = await authorize(`private-users.${user.id}`);
+  expect(response.status()).toBe(200);
+  await page.goto("/");
+  const key = await page.evaluate(() => globalThis.__REHEARSAL_REVERB__.key);
+  expect((await response.json()).auth).toMatch(new RegExp(`^${key}:[a-f0-9]{64}$`));
+  expect((await authorize("private-users.999")).status()).toBe(403);
+  expect((await authorize(`private-other.${user.id}`)).status()).toBe(403);
+});
+
 test("injects the attempt's Reverb settings into a managed secondary browser", async ({ laravel, newBrowser }) => {
   const { page } = await newBrowser({ page: true });
   await page.goto("/");
