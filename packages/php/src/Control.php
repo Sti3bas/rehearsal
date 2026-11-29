@@ -172,7 +172,17 @@ final readonly class Control
                         $attributes[$relation->getForeignKeyName()] = $related->getAttribute($relation->getOwnerKeyName());
                     }
 
-                    return $factory->create($attributes);
+                    $created = $factory->create($attributes);
+                    foreach ($created instanceof Model ? [$created] : $created as $createdModel) {
+                        $keyName = $createdModel->getKeyName();
+                        if ($keyName === null || ($key = $createdModel->getKey()) === null) {
+                            continue;
+                        }
+                        $stored = $createdModel->newModelQuery()->toBase()->where($keyName, $key)->first();
+                        $createdModel->setRawAttributes($createdModel->getAttributes() + (array) $stored);
+                    }
+
+                    return $created;
                 };
                 $results[] = isset($configured[$item['model']]['factory'])
                     ? $this->withFactoryModel($factory, $model, $create)

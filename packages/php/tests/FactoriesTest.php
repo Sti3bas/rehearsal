@@ -5,6 +5,7 @@ use Illuminate\Database\Eloquent\Factories\Attributes\UseModel;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
@@ -164,6 +165,31 @@ it('uses native factory model and create behavior and restores the previous reso
     'restores the resolver when create throws' => ['named', true],
 ]);
 
+it('creates a pivot with no primary key column', function () {
+    config([
+        'database.default' => 'factory_test',
+        'database.connections.factory_test' => ['driver' => 'sqlite', 'database' => ':memory:'],
+        'rehearsal.capability' => bin2hex(random_bytes(32)),
+        'rehearsal.factories' => [
+            'discover' => false,
+            'Pivot' => ['model' => KeylessFactoryPivot::class, 'factory' => KeylessPivotFactory::class],
+        ],
+    ]);
+    Schema::create('factory_pivot', function (Blueprint $table) {
+        $table->integer('left_id');
+        $table->integer('right_id');
+    });
+    $run = new Run(bin2hex(random_bytes(12)));
+    $this->app->instance(Run::class, $run);
+    $request = Request::create('/_rehearsal/call', 'POST', [
+        'name' => 'factory',
+        'data' => ['items' => [['model' => 'Pivot']]],
+    ], server: ['HTTP_X_REHEARSAL_CAPABILITY' => config('rehearsal.capability')]);
+
+    expect(app(Control::class)->call($request, new Attempt($run, 1, 'test'))->getData(true)['data'])
+        ->toBe([['left_id' => 1, 'right_id' => 2]]);
+});
+
 it('reuses the managed run snapshot across application boots', function () {
     $run = new Run(bin2hex(random_bytes(12)));
     $this->app->instance(Run::class, $run);
@@ -196,6 +222,21 @@ it('generates the discovered factory types without per-factory configuration', f
         }
     }
 });
+
+final class KeylessFactoryPivot extends Pivot
+{
+    public $timestamps = false;
+
+    protected $table = 'factory_pivot';
+}
+
+final class KeylessPivotFactory extends Factory
+{
+    public function definition(): array
+    {
+        return ['left_id' => 1, 'right_id' => 2];
+    }
+}
 
 final class CustomFactoryModel extends Model
 {

@@ -101,9 +101,13 @@ final class TypesCommand extends Command
             $attributes[$column] = 'string | null';
         }
         $columns = $this->columns($model);
+        $storedRequired = [];
         foreach ($columns ?? [] as $column) {
             $type = $this->columnType(strtolower($column['type_name']));
             $attributes[$column['name']] = $column['nullable'] ? "$type | null" : $type;
+            if (! $column['nullable']) {
+                $storedRequired[] = $column['name'];
+            }
         }
         $columnNames = $columns === null ? null : array_column($columns, 'name');
         $attributes[$model->getKeyName()] = $this->phpType($model->getKeyType());
@@ -168,7 +172,7 @@ final class TypesCommand extends Command
             array_intersect($definitionKeys, $columnNames ?? array_keys($defaults)),
             fn (string $attribute) => ! $this->hasAttributeMutator($model, $attribute),
         );
-        $factoryRequired = array_intersect_key(array_diff_key($output, $required), array_flip($definitionKeys));
+        $factoryRequired = array_intersect_key(array_diff_key($output, $required), array_flip([...$storedRequired, ...$definitionKeys]));
 
         $stateShapes = [];
         foreach ($states as $stateName => $stateDef) {

@@ -40,7 +40,8 @@ it('emits the public allowlists and best-effort model and operation types', func
         $table->id();
         $table->integer('price')->nullable();
         $table->string('title');
-        $table->string('sku');
+        $table->string('sku')->default('A');
+        $table->string('secret')->default('not exported');
         $table->dateTime('published_at')->nullable();
     });
     $row = (new TypeTestListing)->setConnection('rehearsal_types')->forceFill([
@@ -76,23 +77,22 @@ it('emits the public allowlists and best-effort model and operation types', func
             ->toContain('"reindex": { "force"?: boolean; }', '"schedules": "expiry";', '"fakeRoutes": { "GET /listings/**": { data: { id: number }[] }; }')
             ->not->toContain('not exported', 'POST /forbidden');
         expect($listing)
-            ->toContain('"published_at"?: string | null;', '"sku"?: string;', '"factoryRequired": "title";')
-            ->not->toContain('"factoryRequired": "sku"', '"factoryRequired": "secret"');
+            ->toContain('"published_at"?: string | null;', '"sku"?: string;', '"factoryRequired": "title" | "sku";');
         expect($input)->toContain('"display_title"?: unknown;');
         expect($output)
-            ->toContain('"modelColumns": "id" | "price" | "title" | "sku" | "published_at";')
+            ->toContain('"modelColumns": "id" | "price" | "title" | "sku" | "secret" | "published_at";')
             ->toContain('"metadata"?: unknown[] | Record<string, unknown> | null;', '"settings"?: Record<string, unknown> | null;', '"tags"?: unknown[] | Record<string, unknown> | null;', '"labels"?: unknown[] | Record<string, unknown> | null;')
             ->not->toContain('"display_title"');
         expect($input)->toContain('"metadata"?: unknown[] | Record<string, unknown> | null;', '"published_at"?: number | null;');
         expect($model)->toContain('"published_at"?: string | null;');
         expect($filters)->toContain('"published_at"?: string | null;')->not->toContain('"published_at"?: number | null;');
-        expect($dynamic)->not->toContain('"factoryRequired"');
-        expect($longArray)->toContain('"factoryRequired": "sku";');
+        expect($dynamic)->toContain('"factoryRequired": "title" | "sku";');
+        expect($longArray)->toContain('"factoryRequired": "title" | "sku";');
         [, $appendedOutput] = explode('"model":', $appended, 2);
         [$appendedModel, $appendedFilters] = explode('"modelFilters":', $appendedOutput, 2);
         expect($appendedModel)->toContain('"display_title"?: unknown;')->not->toContain('"private_label"');
         expect($appendedFilters)->not->toContain('"display_title"', '"private_label"');
-        expect($appended)->not->toContain('"factoryRequired"');
+        expect($appended)->toContain('"factoryRequired": "title" | "sku" | "secret";');
 
         $this->artisan('rehearsal:types', ['path' => $path, '--database' => 'rehearsal_types_empty'])->assertSuccessful();
         $withoutColumns = explode('"states":', explode('"LongArrayListing": {', file_get_contents($path), 2)[1], 2)[0];

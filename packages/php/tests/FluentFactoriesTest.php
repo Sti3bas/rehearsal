@@ -39,11 +39,13 @@ it('auto-discovers fluent factory states with typed parameters and hydrates argu
         $table->id();
         $table->foreignId('owner_id')->nullable();
         $table->string('status');
+        $table->string('source')->default('database');
         $table->string('note')->nullable();
         $table->timestamp('sold_at')->nullable();
         $table->foreignId('buyer_id')->nullable();
     });
 
+    RichItemModel::retrieved(fn () => throw new LogicException('Default backfill must not hydrate models'));
     $states = app(Factories::class)->states(['model' => RichItemModel::class, 'factory' => RichItemFactory::class]);
     expect(array_keys($states))->toBe(['ofStatus', 'soldTo', 'withNote'])
         ->and($states)->not->toHaveKey('unsupportedHelper')
@@ -74,16 +76,21 @@ it('auto-discovers fluent factory states with typed parameters and hydrates argu
                         ['attrs' => ['note' => 'overridden']],
                     ],
                     'attrs' => ['note' => 'final'],
+                ], [
+                    'model' => 'Item',
+                    'calls' => [['for' => ['$rehearsalModel' => 'Owner', 'id' => $ownerId]]],
                 ]]],
             ], server: ['HTTP_X_REHEARSAL_CAPABILITY' => config('rehearsal.capability')]),
             new Attempt($run, 1, 'test'),
         );
-        $item = $itemResp->getData(true)['data'][0];
+        [$item, $conventional] = $itemResp->getData(true)['data'];
         expect($item['owner_id'])->toBe($ownerId)
             ->and($item['buyer_id'])->toBe($ownerId)
             ->and($item['status'])->toBe('archived')
+            ->and($item['source'])->toBe('database')
             ->and($item['note'])->toBe('final')
-            ->and($item['sold_at'])->toStartWith('2026-05-01');
+            ->and($item['sold_at'])->toStartWith('2026-05-01')
+            ->and($conventional['owner_id'])->toBe($ownerId);
 
         $path = sys_get_temp_dir().'/rehearsal-rich-'.bin2hex(random_bytes(8)).'.d.ts';
         try {
@@ -146,6 +153,11 @@ final class RichItemModel extends Model
     public function owner(): BelongsTo
     {
         return $this->belongsTo(RichOwnerModel::class, 'owner_id');
+    }
+
+    public function richOwnerModel(): BelongsTo
+    {
+        return $this->owner();
     }
 }
 
