@@ -9,6 +9,7 @@ use Illuminate\Broadcasting\BroadcastManager;
 use Illuminate\Broadcasting\Broadcasters\Broadcaster;
 use Illuminate\Broadcasting\Broadcasters\PusherBroadcaster;
 use Illuminate\Support\Facades\Validator;
+use ReflectionProperty;
 use RuntimeException;
 
 final class Reverb implements Integration, ClientMetadata
@@ -43,7 +44,8 @@ final class Reverb implements Integration, ClientMetadata
         }
         $broadcaster->setPusher($manager->pusher($config));
 
-        if ($default !== 'reverb' && ($previous = $manager->connection($default)) instanceof Broadcaster) {
+        $drivers = (new ReflectionProperty(BroadcastManager::class, 'drivers'))->getValue($manager);
+        if ($default !== 'reverb' && ($previous = $drivers[$default] ?? null) instanceof Broadcaster) {
             self::inheritAuthorization($broadcaster, $previous);
         }
     }
