@@ -146,6 +146,13 @@ final class Database implements Integration
 
     private function sqliteConfig(): array
     {
+        $timeout = filter_var(config('rehearsal.database.sqlite_busy_timeout', env('REHEARSAL_SQLITE_BUSY_TIMEOUT', 5000)), FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 0, 'max_range' => 2147483647],
+        ]);
+        if ($timeout === false) {
+            throw new RuntimeException('Invalid Rehearsal SQLite busy timeout: expected a non-negative 32-bit integer in milliseconds.');
+        }
+
         $mode = config('rehearsal.database.sqlite_transaction_mode', 'DEFERRED');
         if (! in_array($mode, ['DEFERRED', 'IMMEDIATE', 'EXCLUSIVE'], true)) {
             throw new RuntimeException('Invalid Rehearsal SQLite transaction mode.');
@@ -154,7 +161,7 @@ final class Database implements Integration
         return [
             'driver' => 'sqlite',
             'foreign_key_constraints' => true,
-            'busy_timeout' => 5000,
+            'busy_timeout' => $timeout,
             'journal_mode' => 'WAL',
             'transaction_mode' => $mode,
         ];
