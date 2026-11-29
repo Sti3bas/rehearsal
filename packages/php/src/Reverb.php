@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Sti3bas\Rehearsal;
 
+use Closure;
 use Illuminate\Broadcasting\BroadcastManager;
+use Illuminate\Broadcasting\Broadcasters\Broadcaster;
 use Illuminate\Broadcasting\Broadcasters\PusherBroadcaster;
 use Illuminate\Support\Facades\Validator;
 use RuntimeException;
@@ -20,18 +22,39 @@ final class Reverb implements Integration, ClientMetadata
     {
         $app = $this->credentials($attempt);
         $options = $this->clientMetadata($attempt);
+        $manager = app(BroadcastManager::class);
+        $default = $manager->getDefaultDriver();
+        $config = [
+            'driver' => 'reverb',
+            'app_id' => $app['id'],
+            'key' => $app['key'],
+            'secret' => $app['secret'],
+            'options' => ['host' => $options['host'], 'port' => $options['port'], 'scheme' => 'http', 'useTLS' => false],
+            'client_options' => ['timeout' => 5, 'allow_redirects' => false],
+        ];
         config([
             'broadcasting.default' => 'reverb',
-            'broadcasting.connections.reverb' => [
-                'driver' => 'reverb',
-                'app_id' => $app['id'],
-                'key' => $app['key'],
-                'secret' => $app['secret'],
-                'options' => ['host' => $options['host'], 'port' => $options['port'], 'scheme' => 'http', 'useTLS' => false],
-                'client_options' => ['timeout' => 5, 'allow_redirects' => false],
-            ],
+            'broadcasting.connections.reverb' => $config,
         ]);
-        app(BroadcastManager::class)->purge('reverb');
+        $broadcaster = $manager->connection('reverb');
+        if (! $broadcaster instanceof PusherBroadcaster) {
+            $manager->purge('reverb');
+            $broadcaster = $manager->connection('reverb');
+        }
+        $broadcaster->setPusher($manager->pusher($config));
+
+        if ($default !== 'reverb' && ($previous = $manager->connection($default)) instanceof Broadcaster) {
+            self::inheritAuthorization($broadcaster, $previous);
+        }
+    }
+
+    private static function inheritAuthorization(Broadcaster $target, Broadcaster $source): void
+    {
+        Closure::bind(static function () use ($target, $source): void {
+            $target->channels += $source->channels;
+            $target->channelOptions += $source->channelOptions;
+            $target->authenticatedUserCallback ??= $source->authenticatedUserCallback;
+        }, null, Broadcaster::class)();
     }
 
     public function reset(Attempt $attempt): void
