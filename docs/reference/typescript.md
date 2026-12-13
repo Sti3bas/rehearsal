@@ -9,6 +9,10 @@ Install `@sti3bas/rehearsal` alongside `@playwright/test`. Import `test` and `ex
 | `test` | Playwright Test with an automatic per-test `laravel` fixture, attempt-bound browser contexts, and prepared pages. Service workers are blocked by default. |
 | `reverbTest` | Extended test with a `reverb` fixture and public Reverb config injected at the frontend `baseURL`. Requires the Reverb integration. |
 | `expect` | Playwright's assertion API. |
+| `gotoNuxt(page, url, options?)` | Navigates, waits for [Nuxt hydration](../frontends/nuxt#waiting-for-hydration) and returns Playwright's navigation response. |
+| `waitForNuxtHydration(page, options?)` | Waits for the current document to hydrate. Both helpers accept `hydrationTimeout` (default 15,000 ms) and `diagnostics`. |
+| `beginHydrationDiagnostics(page)` | Collects console warnings and errors, page errors, failed requests and HTTP errors. Call `snapshot()` to read them and `stop()` to detach. |
+| `collectHydrationWarnings(page)` | Collects console warnings and errors mentioning hydration or mismatches. Returns `warnings`, `nodeMismatches()` and `stop()`. |
 | `Laravel` | Client class behind the `laravel` fixture. Prefer using the fixture instead of constructing the client. |
 | `defineOperation<Input, Output>(name)` | Names a server operation with explicit TypeScript input and output types. Does not add a server handler. |
 | `defineRehearsal({ operations })` | Extends `test` with an `operations` fixture for those definitions. |
@@ -80,6 +84,7 @@ Each call inherits Playwright's context options; `context` overrides them for th
 | `clearRouteMocks()` / `clearFakes()` | Clears future matches of the corresponding kind. |
 | `http.fake(rules, options?)` | Replaces outgoing Laravel HTTP fake rules; blocks stray requests by default. |
 | `queue.drain({ queues?, maxJobs? }?)` | Returns `{ code, processed, removed, pending, failed, failures }`. |
+| `queue.drainOrFail(options?)` | Drains once with the same options and result as `drain`. Throws on a nonzero exit code or failed jobs. |
 | `queue.failed({ queues? }?)` | Lists failed jobs with IDs, names, queues, exceptions, and failure times. |
 | `queue.drainUntil(assertion, options?)` | Drains and retries the assertion until it succeeds, the queue work fails, or the timeout expires (default 10 s; interval 100 ms). |
 | `schedule.run(names, { drain? }?)` | Runs an alias or a list of aliases, optionally drains queues, and returns `{ results, drain }`. Throws on a nonzero task exit code. |

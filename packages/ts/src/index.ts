@@ -111,6 +111,10 @@ export const nuxtTest = base.extend<{ nuxt: NuxtFakes; nuxtURL?: string; nuxtBas
 
 export { passthrough, type NuxtFakeHandler, type NuxtFakeOptions, type NuxtFakePattern, type NuxtFakeResponse, type NuxtFakeRule, type NuxtFakeRules, type NuxtHold, type NuxtNavigationOptions } from "./nuxt-fakes.js";
 export { expect } from "@playwright/test";
+export {
+  beginHydrationDiagnostics, collectHydrationWarnings, gotoNuxt, waitForNuxtHydration,
+  type HydrationDiagnostics, type HydrationOptions, type HydrationSnapshot, type NuxtGotoOptions,
+} from "./nuxt-hydration.js";
 export type { NewBrowser, NewBrowserOptions, NewBrowserSession } from "./browser.js";
 export { Laravel, type FactoryCall, type FactoryDefinition, type TypesenseClientConfig } from "./client.js";
 export type { FactoryAttributes, FactoryBuilder, FactoryCountBuilder, FactoryModel, FactoryModelRef, FactoryName, FakeRouteKey, FakeTarget, ModelColumn, ModelQuery, ModelResult, ModelWhereOperator } from "./schema.js";

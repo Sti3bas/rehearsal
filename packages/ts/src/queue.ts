@@ -32,6 +32,15 @@ export class Queue {
     return this.laravel.operation<DrainResult>("queue.drain", { ...options });
   }
 
+  async drainOrFail(options: DrainOptions = {}) {
+    const result = await this.drain(options);
+    if (result.code !== 0 || result.failed) {
+      const details = result.failures.map(({ job, exception }) => `${job}: ${exception}`).join(", ");
+      throw new Error(`Rehearsal queue drain failed (exit ${result.code}, ${result.failed} failed jobs)${details ? ": " + details : ""}.`);
+    }
+    return result;
+  }
+
   failed(options: Pick<DrainOptions, "queues"> = {}) {
     return this.laravel.operation<FailedJob[]>("queue.failed", options);
   }
@@ -41,11 +50,7 @@ export class Queue {
     const deadline = performance.now() + timeout;
     let lastError: unknown;
     while (performance.now() < deadline) {
-      const result = await this.drain(drainOptions);
-      if (result.code !== 0 || result.failed) {
-        const details = result.failures.map(({ job, exception }) => `${job}: ${exception}`).join(", ");
-        throw new Error(`Rehearsal queue drain failed (exit ${result.code}, ${result.failed} failed jobs)${details ? ": " + details : ""}.`);
-      }
+      const result = await this.drainOrFail(drainOptions);
       if (performance.now() >= deadline) break;
       try {
         await assertion();
