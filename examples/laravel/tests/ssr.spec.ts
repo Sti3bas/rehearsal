@@ -1,5 +1,5 @@
 import { mergeTests } from "@playwright/test";
-import { expect, nuxtTest, passthrough, test } from "@sti3bas/rehearsal";
+import { expect, gotoNuxt, nuxtTest, passthrough, test } from "@sti3bas/rehearsal";
 
 const nuxt = mergeTests(test, nuxtTest);
 nuxt.use({ nuxtURL: "http://127.0.0.1:" + process.env.REHEARSAL_E2E_NUXT_PORT });
@@ -177,7 +177,9 @@ for (const name of ["Ada", "Grace"]) {
 }
 
 nuxt("resolves hash-only navigation against the current document", async ({ nuxt, page, nuxtURL }) => {
-  await page.goto(nuxtURL + "/?preview=oak");
+  const response = await gotoNuxt(page, nuxtURL + "/?preview=oak");
+  expect(response?.ok()).toBe(true);
+  expect(await page.evaluate(() => Reflect.get(window, "useNuxtApp")().isHydrating)).toBe(false);
   await nuxt.navigate(page, "#client", { expect: "#client" });
   await expect(page).toHaveURL(nuxtURL + "/?preview=oak#client");
   await nuxt.navigate(page, "#next", { state: { probe: "fragment" } });

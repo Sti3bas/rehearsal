@@ -157,6 +157,23 @@ const pending = nuxt.hold();
 await nuxt.fake({ "* https://search.example.test/collections/*": pending }, { scope: "browser" });
 ```
 
+## Waiting for hydration
+
+Use `gotoNuxt` when the server renders controls before Vue attaches their event handlers. The helper uses Playwright's `page.goto` with `waitUntil: "domcontentloaded"` by default, then waits for `window.useNuxtApp?.().isHydrating` to become `false`. It works with a regular Playwright page, including pages in secondary browser contexts.
+
+```ts
+import { expect, gotoNuxt, waitForNuxtHydration } from "@sti3bas/rehearsal";
+
+const response = await gotoNuxt(page, "/products", { hydrationTimeout: 5_000 });
+expect(response?.ok()).toBe(true);
+await page.reload();
+await waitForNuxtHydration(page);
+```
+
+`timeout` and `waitUntil` control the navigation step. `hydrationTimeout` is a separate positive integer in milliseconds and defaults to 15,000. On timeout, the helper spends up to one more second reading the app state. It reports up to 20 distinct entries each for console warnings and errors, page errors, failed requests and HTTP errors. Request URLs omit credentials, queries and fragments. Console text and URL paths can still contain application data.
+
+`gotoNuxt` records diagnostics from the start of navigation. For custom navigation, call `const diagnostics = beginHydrationDiagnostics(page)` first and pass `{ diagnostics }` to `waitForNuxtHydration`. Call `diagnostics.stop()` in `finally` to detach your listeners. For assertions on a successful load, `collectHydrationWarnings(page)` exposes `warnings` and `nodeMismatches()` until you call `stop()`.
+
 ## Typesense InstantSearch
 
 Enable `NUXT_REHEARSAL_TYPESENSE=true` in the Nuxt test process when [Laravel's Typesense integration](../integrations/scout/typesense) is enabled. Use the auto-imported adapter helper where your app constructs its normal search client:

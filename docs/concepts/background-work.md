@@ -6,6 +6,8 @@ Managed attempts normally use the isolated database queue. Keep the queue and fa
 
 `laravel.queue.drain({ queues, maxJobs })` runs bounded database queue work and returns processed, pending, removed, and failed counts and failed job details. Omit `queues` to use the [configured allowlist](../guide/configuration#database-and-storage). `maxJobs` defaults to 25 and accepts 1–100.
 
+Use `await laravel.queue.drainOrFail({ queues: ["reports"] })` when the test requires a successful batch. It returns the same counts and throws on a nonzero exit code or failed jobs, including job names and exceptions when available. A successful batch can still leave pending jobs when it reaches `maxJobs`.
+
 Use `laravel.queue.failed()` to inspect failed jobs for the attempt. For work dispatched after a request returns, use `drainUntil` with an assertion rather than waiting for the pending count to reach zero. This example assumes a `reports` queue, a `reports.status` operation, and a scheduled `expire-listings` command defined by the app:
 
 ```ts
