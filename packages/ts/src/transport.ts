@@ -1,4 +1,6 @@
-import { readFile, stat } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, rmdir, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 export const protocol = 2;
@@ -22,6 +24,36 @@ export async function managedLaunch(root: string, port: number): Promise<{ run: 
     throw new Error("Invalid Rehearsal launch record.");
   }
   return launch;
+}
+
+const maxSlots = 64;
+
+export async function withWorkerSlot(root: string, run: string, preferred: number, use: (slot: number) => Promise<void>) {
+  if (typeof run !== "string" || !/^[a-f0-9]{24}$/.test(run)) throw new Error("Invalid Rehearsal run identity.");
+  if (preferred > maxSlots) throw new Error(`Rehearsal supports at most ${maxSlots} workers per run.`);
+
+  // Parallel indices are unique within one Playwright invocation, not across invocations.
+  const directory = join(root, ".rehearsal", "runs", run);
+  const prefix = existsSync(directory) ? join(directory, "worker-") : join(tmpdir(), `rehearsal-${run}-worker-`);
+  const candidates = new Set([preferred, ...Array.from({ length: maxSlots }, (_, i) => maxSlots - i)]);
+  for (const slot of candidates) {
+    const path = prefix + slot;
+    try {
+      await mkdir(path, { mode: 0o700 });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "EEXIST") continue;
+      throw error;
+    }
+
+    try {
+      return await use(slot);
+    } finally {
+      await rmdir(path).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "ENOENT") throw error;
+      });
+    }
+  }
+  throw new Error(`All ${maxSlots} Rehearsal slots are in use. Stop overlapping workers or start a separate run.`);
 }
 
 export function loopback(url: URL) {

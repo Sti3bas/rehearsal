@@ -3,7 +3,7 @@
 Playwright decides which browser test runs where. Rehearsal supplies isolated Laravel state to that test without launching a new Laravel server for every worker.
 
 - A **run** is one managed Playwright server lifecycle. It owns the baseline and resources created during that run.
-- A **slot** is a stable worker lane, derived from Playwright's `parallelIndex + 1`. A replacement worker can reuse the slot.
+- A **slot** is a stable worker lane, normally numbered `parallelIndex + 1`. When Playwright invocations share a run, each worker reserves a free slot until teardown, so overlapping indices do not reset each other's attempts. The run supports up to 64 slots. Workers should share the same Laravel root, or the same temporary directory when connecting without a mounted Laravel root via `rehearsalCapability`.
 - An **attempt** is one test execution, including each retry. Before the test begins, Rehearsal resets the slot and grants a fresh signed routing marker. Requests carrying a retired marker are rejected.
 
 The lifecycle is **provision → reset → bind requests → cleanup**. Rehearsal copies or clones the migrated database baseline rather than running migrations for every test.

@@ -4,7 +4,7 @@ import { Laravel, startAttempt } from "./client.js";
 import { bindOperations, type BoundOperations, type OperationDefinitions } from "./extensions.js";
 import { NuxtFakes } from "./nuxt-fakes.js";
 import { injectReverb, Reverb } from "./reverb.js";
-import { loopback, managedLaunch, protocol } from "./transport.js";
+import { loopback, managedLaunch, protocol, withWorkerSlot } from "./transport.js";
 
 export interface RehearsalSchema {}
 
@@ -13,6 +13,7 @@ interface RunConnection {
   capability: string;
   request: APIRequestContext;
   slot: number;
+  slotReserved: true;
 }
 
 interface WorkerOptions {
@@ -45,12 +46,13 @@ export const test = base.extend<{ laravel: Laravel; newBrowser: NewBrowser; rehe
       if (launch && info.run !== launch.run) {
         throw new Error("Rehearsal run mismatch: the Laravel server does not belong to this Playwright run. Check laravelURL and restart the managed server.");
       }
-      await use({
+      await withWorkerSlot(rehearsalRoot, info.run, workerInfo.parallelIndex + 1, (slot) => use({
         origin: url.origin,
         capability: rehearsalCapability ?? launch!.capability,
         request,
-        slot: workerInfo.parallelIndex + 1,
-      });
+        slot,
+        slotReserved: true,
+      }));
     } finally {
       await request.dispose();
     }
